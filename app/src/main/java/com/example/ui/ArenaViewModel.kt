@@ -145,25 +145,31 @@ class ArenaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectFormation(formation: BladeFormation, playFeedback: Boolean = true) {
-        val changed = engine.formation != formation
+        val changed = engine.formation != formation || engine.isGunMode
+        engine.isGunMode = false
         engine.setFormation(formation)
         if (changed && playFeedback) {
             audioEngine.playMorphWhoosh()
         }
-        _uiState.update { it.copy(activeFormation = formation) }
+        _uiState.update { it.copy(activeFormation = formation, isGunLocked = false) }
     }
 
     fun onTouchAim(normX: Float, normY: Float, isGunDrag: Boolean = false) {
         lastTouchTimeMs = SystemClock.uptimeMillis()
         val x = normX.coerceIn(0.03f, 0.97f)
         val y = normY.coerceIn(0.03f, 0.97f)
-        engine.setAimNormalized(x, y, gunMode = isGunDrag || _uiState.value.isGunLocked, originX = 0.5f, originY = 0.9f)
+        val gunActive = isGunDrag || _uiState.value.isGunLocked
+        engine.setAimNormalized(x, y, gunMode = gunActive, originX = 0.5f, originY = 0.9f)
         _uiState.update {
             it.copy(
                 aimNormX = x,
                 aimNormY = y,
                 isTouchControlling = true,
-                statusText = if (it.isGunLocked) "GUN LOCK // FIRE READY" else "Touch Aiming",
+                statusText = when {
+                    gunActive && it.settings.attacksEnabled -> "GUN LOCK // FIRE READY"
+                    gunActive -> "FREE FLOW // DRAG TO GUIDE"
+                    else -> "Touch Guiding"
+                },
             )
         }
     }
@@ -174,6 +180,7 @@ class ArenaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun unleashAttack() {
         val current = _uiState.value
+        if (!current.settings.attacksEnabled) return
         if (current.isGunLocked) {
             engine.triggerGunBarrage(burstCount = 140)
             audioEngine.playGunFire()
@@ -189,6 +196,7 @@ class ArenaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleGunLockManual() {
         val next = !_uiState.value.isGunLocked
+        val attacks = _uiState.value.settings.attacksEnabled
         engine.setAimNormalized(
             _uiState.value.aimNormX,
             _uiState.value.aimNormY,
@@ -199,7 +207,11 @@ class ArenaViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 isGunLocked = next,
-                statusText = if (next) "GUN LOCK // FIRE READY" else "Touch Control Active",
+                statusText = when {
+                    next && attacks -> "GUN LOCK // FIRE READY"
+                    next -> "FREE FLOW // DRAG TO GUIDE"
+                    else -> "Touch Control Active"
+                },
             )
         }
     }
@@ -259,6 +271,7 @@ class ArenaViewModel(application: Application) : AndroidViewModel(application) {
         engine.glowIntensity = settings.glowIntensity
         engine.responsiveness = settings.responsiveness
         engine.showHandAnchors = settings.showHandAnchorsOnArena
+        engine.attacksEnabled = settings.attacksEnabled
         handTracker.mirrorHorizontal = settings.mirrorCamera
         audioEngine.audioEnabled = settings.audioEnabled
         audioEngine.hapticsEnabled = settings.hapticsEnabled
@@ -318,19 +331,22 @@ class ArenaViewModel(application: Application) : AndroidViewModel(application) {
             }
             lastGestureApplied = frame.primaryGesture
 
-            if (didFireGun) {
+            val attacksOn = _uiState.value.settings.attacksEnabled
+            if (attacksOn && didFireGun) {
                 engine.triggerGunBarrage(burstCount = 120)
                 audioEngine.playGunFire()
                 showAttackBanner("GUN VOLLEY!")
             }
         }
 
+        val attacksOn = _uiState.value.settings.attacksEnabled
         val status = when {
-            frame.isGunAiming -> "GUN LOCK // FLICK THUMB TO FIRE"
+            frame.isGunAiming && attacksOn -> "GUN LOCK // FLICK THUMB TO FIRE"
+            frame.isGunAiming -> "FREE FLOW // POINT TO MOVE BLADES"
             frame.hands.size >= 2 && frame.primaryGesture == HandGesture.DUAL_HAND_FUSE -> "DUAL FUSE // COLOSSAL BLADE"
-            frame.hands.size >= 2 && frame.primaryGesture == HandGesture.FIST -> "TWIN ORBS ACTIVE"
+            frame.primaryGesture == HandGesture.FIST -> "DOUBLE SPHERE ACTIVE"
             frame.hands.isNotEmpty() -> "${frame.primaryGesture.label} DETECTED"
-            else -> "No Hand — Drag to Aim"
+            else -> "No Hand — Drag to Guide"
         }
 
         _uiState.update {

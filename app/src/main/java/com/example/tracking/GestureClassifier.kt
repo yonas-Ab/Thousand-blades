@@ -100,9 +100,10 @@ class GestureClassifier {
 
             val gesture = when {
                 // Finger Gun: index extended, middle/ring/pinky curled, thumb raised up or cocked
+                // Frees all 1,000 swords from any shape so they flow wherever you point
                 indexUp && !middleUp && !ringUp && !pinkyUp && thumbUp -> {
                     val thumbIndexRatio = dist(pts[THUMB_TIP], pts[INDEX_PIP]) / palmSize
-                    // Detect quick downward thumb-flick ("hammer drop") to fire!
+                    // Detect quick downward thumb-flick (only used if Attack Features are enabled in Settings)
                     if (prevThumbIndexRatio - thumbIndexRatio > 0.20f && (timestampMs - lastFireMs) > FIRE_COOLDOWN_MS) {
                         didFire = true
                         lastFireMs = timestampMs
@@ -112,16 +113,16 @@ class GestureClassifier {
                 }
                 // Index Up (thumb tucked) -> Lotus Halo
                 indexUp && !middleUp && !ringUp && !pinkyUp -> HandGesture.POINT_UP
-                // Peace / V Sign -> Blade Vortex Tornado
+                // Peace / V Sign -> Swirling Blade Tornado Vortex
                 indexUp && middleUp && !ringUp && !pinkyUp -> HandGesture.PEACE
                 // Three Fingers -> Piercing Spear Volley
                 indexUp && middleUp && ringUp && !pinkyUp -> HandGesture.THREE_FINGERS
-                // Four fingers / Rock sweep -> Razor Wall Wave
+                // Four fingers / Rock -> Defensive Dome Shield
                 (indexUp && middleUp && ringUp && pinkyUp && !thumbUp) ||
                     (indexUp && !middleUp && !ringUp && pinkyUp) -> HandGesture.FLAT_SWEEP
-                // Open Palm -> Defensive Dome Shield
+                // Open Hand -> Wide Sweeping Razor Wall
                 indexUp && middleUp && ringUp && pinkyUp && thumbUp -> HandGesture.OPEN_PALM
-                // Closed Fist -> Energy Spheres
+                // Closed Fist -> Double Orbiting Spheres
                 !indexUp && !middleUp && !ringUp && !pinkyUp -> HandGesture.FIST
                 else -> HandGesture.OPEN_PALM
             }

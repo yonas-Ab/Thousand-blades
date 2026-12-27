@@ -35,6 +35,7 @@ class SettingsRepository(private val context: Context) {
         val SHOW_SOLO_CONTROLS_HUD = booleanPreferencesKey("show_solo_controls_hud")
         val SHOW_HAND_ANCHORS = booleanPreferencesKey("show_hand_anchors")
         val SHOW_FPS_COUNTER = booleanPreferencesKey("show_fps_counter")
+        val ATTACKS_ENABLED = booleanPreferencesKey("attacks_enabled")
     }
 
     val settingsFlow: Flow<SimulationSettings> = context.kiloBladePrefs.data
@@ -61,6 +62,7 @@ class SettingsRepository(private val context: Context) {
                 showSoloControlsHud = prefs[Keys.SHOW_SOLO_CONTROLS_HUD] ?: true,
                 showHandAnchorsOnArena = prefs[Keys.SHOW_HAND_ANCHORS] ?: true,
                 showFpsCounter = prefs[Keys.SHOW_FPS_COUNTER] ?: true,
+                attacksEnabled = prefs[Keys.ATTACKS_ENABLED] ?: false,
             )
         }
 
@@ -80,6 +82,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SHOW_SOLO_CONTROLS_HUD] = settings.showSoloControlsHud
             prefs[Keys.SHOW_HAND_ANCHORS] = settings.showHandAnchorsOnArena
             prefs[Keys.SHOW_FPS_COUNTER] = settings.showFpsCounter
+            prefs[Keys.ATTACKS_ENABLED] = settings.attacksEnabled
         }
     }
 }

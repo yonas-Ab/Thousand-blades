@@ -17,7 +17,7 @@ enum class BladeFormation(
     SHIELD_DOME(
         displayName = "AEGIS DOME",
         shortName = "Dome",
-        gestureHint = "Open Palm",
+        gestureHint = "Four / Rock",
         attackName = "PULSE BREAKER",
     ),
     VORTEX(
@@ -35,12 +35,12 @@ enum class BladeFormation(
     RAZOR_WALL(
         displayName = "RAZOR WALL",
         shortName = "Wall",
-        gestureHint = "Flat Sweep",
+        gestureHint = "Open Hand",
         attackName = "TSUNAMI SLASH",
     ),
     SPHERE(
-        displayName = "ENERGY SPHERE",
-        shortName = "Sphere",
+        displayName = "DOUBLE SPHERE",
+        shortName = "Spheres",
         gestureHint = "Closed Fist",
         attackName = "NOVA BURST",
     ),
@@ -57,15 +57,15 @@ enum class HandGesture(
     val actionSummary: String,
     val mappedFormation: BladeFormation?,
 ) {
-    NONE("SEARCHING", "Show hand or drag to aim", null),
-    OPEN_PALM("OPEN PALM", "Defensive dome shield", BladeFormation.SHIELD_DOME),
-    FIST("CLOSED FIST", "Core sphere (2 hands = twin orbs)", BladeFormation.SPHERE),
-    PEACE("PEACE SIGN", "Swirling blade tornado", BladeFormation.VORTEX),
+    NONE("SEARCHING", "Show hand or drag to guide blades", null),
+    OPEN_PALM("OPEN HAND", "Wide sweeping razor wall", BladeFormation.RAZOR_WALL),
+    FIST("CLOSED FIST", "Twin orbiting energy spheres", BladeFormation.SPHERE),
+    PEACE("PEACE SIGN", "Swirling blade tornado vortex", BladeFormation.VORTEX),
     POINT_UP("INDEX UP", "Orbiting lotus halo rings", BladeFormation.HALO),
-    FLAT_SWEEP("ROCK / FOUR", "Sweeping razor tsunami wall", BladeFormation.RAZOR_WALL),
+    FLAT_SWEEP("FOUR / ROCK", "Defensive geodesic dome shield", BladeFormation.SHIELD_DOME),
     THREE_FINGERS("THREE FINGERS", "Piercing rail-spear volley", BladeFormation.SPEAR_VOLLEY),
     DUAL_HAND_FUSE("DUAL FUSE", "1,000-blade colossal greatsword", BladeFormation.COLOSSAL_SWORD),
-    FINGER_GUN("FINGER GUN", "Steer active blades & fire", null),
+    FINGER_GUN("FINGER GUN", "All blades break free & flow where you point", null),
 }
 
 enum class BladePalette(
@@ -126,6 +126,7 @@ data class SimulationSettings(
     val showSoloControlsHud: Boolean = true,
     val showHandAnchorsOnArena: Boolean = true,
     val showFpsCounter: Boolean = true,
+    val attacksEnabled: Boolean = false,
 )
 
 @Immutable

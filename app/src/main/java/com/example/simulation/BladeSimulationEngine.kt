@@ -79,6 +79,7 @@ class BladeSimulationEngine {
     @Volatile var glowIntensity: Float = 0.9f
     @Volatile var responsiveness: Float = 0.75f
     @Volatile var showHandAnchors: Boolean = true
+    @Volatile var attacksEnabled: Boolean = false
 
     // Smoothed world coordinates (-1..1 aspect-agnostic)
     @Volatile var targetCenterX: Float = 0f
@@ -150,16 +151,20 @@ class BladeSimulationEngine {
         if (formation == newFormation) return
         synchronized(renderLock) {
             formation = newFormation
-            // Give blades an energetic outward shimmer pulse so transitions look alive
+            // Smooth flowing impulse — softer when attack FX are disabled
+            val impulse = if (attacksEnabled) 0.7f else 0.28f
+            val heatPulse = if (attacksEnabled) 0.55f else 0.22f
             for (i in 0 until activeCount) {
                 val j = seed[i]
-                vx[i] += cos(j) * 0.7f
-                vy[i] += sin(j) * 0.7f
-                vz[i] += sin(j * 1.7f) * 0.45f
-                heat[i] = (heat[i] + 0.55f).coerceAtMost(1f)
+                vx[i] += cos(j) * impulse
+                vy[i] += sin(j) * impulse
+                vz[i] += sin(j * 1.7f) * (impulse * 0.6f)
+                heat[i] = (heat[i] + heatPulse).coerceAtMost(1f)
             }
-            spawnShockwave(currentCenterX, currentCenterY, 1.35f, hot = false)
-            flashAlpha = (flashAlpha + 0.16f).coerceAtMost(0.45f)
+            if (attacksEnabled) {
+                spawnShockwave(currentCenterX, currentCenterY, 1.35f, hot = false)
+                flashAlpha = (flashAlpha + 0.16f).coerceAtMost(0.45f)
+            }
         }
     }
 
@@ -402,77 +407,137 @@ class BladeSimulationEngine {
 
             val count = activeCount.coerceIn(100, MAX_BLADES)
 
-            // Recompute 3D formation targets into pre-allocated arrays
-            FormationGenerator.computeTargets(
-                formation = formation,
-                count = count,
-                time = simTime,
-                centerX = currentCenterX,
-                centerY = currentCenterY + (if (swordSlamTimer > 0f) 0.32f * (swordSlamTimer / 0.65f) else 0f),
-                secondHandActive = secondHandActive,
-                secondHandX = secondHandX,
-                secondHandY = secondHandY,
-                aimYaw = aimYaw,
-                aimPitch = aimPitch,
-                outTx = tx,
-                outTy = ty,
-                outTz = tz,
-                outTint = tint,
-            )
+            // When Finger-Gun mode is active, blades break FREE from any rigid shape
+            // and stream organically around the pointed coordinates like a living swarm!
+            if (isGunMode) {
+                val swarmStiffness = 14f * (0.62f + responsiveness * 0.72f)
+                val swarmDamping = kotlin.math.exp((-dt * (3.2f + responsiveness * 1.6f)).toDouble()).toFloat()
 
-            // Spring-damper parameters tuned for silk-smooth kinetic blade feel
-            val baseStiffness = if (formation == BladeFormation.COLOSSAL_SWORD) 38f else 24f
-            val stiffness = baseStiffness * (0.58f + responsiveness * 0.78f)
-            val damping = kotlin.math.exp((-dt * (4.6f + responsiveness * 2.8f)).toDouble()).toFloat()
-            val curlAmp = if (formation == BladeFormation.COLOSSAL_SWORD) 0.22f else 0.62f
+                for (i in 0 until count) {
+                    prev2X[i] = prevX[i]
+                    prev2Y[i] = prevY[i]
+                    prev2Z[i] = prevZ[i]
+                    prevX[i] = px[i]
+                    prevY[i] = py[i]
+                    prevZ[i] = pz[i]
 
-            for (i in 0 until count) {
-                // Shift 2-stage trail history
-                prev2X[i] = prevX[i]
-                prev2Y[i] = prevY[i]
-                prev2Z[i] = prevZ[i]
-                prevX[i] = px[i]
-                prevY[i] = py[i]
-                prevZ[i] = pz[i]
+                    if (boltTimer[i] > 0f) {
+                        boltTimer[i] = (boltTimer[i] - dt).coerceAtLeast(0f)
+                        vx[i] *= 0.965f
+                        vy[i] *= 0.965f
+                        vz[i] *= 0.965f
+                    } else {
+                        val s = seed[i]
+                        // Wide organic 3D ribbon cloud — NO geometric shell or locked shape
+                        val phase = s * 0.73f + simTime * (0.9f + (s % 1.4f))
+                        val orbitR = 0.08f + ((i % 29) / 29f) * 0.58f
+                        val driftX = cos(phase) * orbitR + sin(simTime * 1.6f + s * 0.4f) * 0.16f
+                        val driftY = sin(phase * 1.27f) * (orbitR * 0.78f) + cos(simTime * 1.4f + s * 0.5f) * 0.14f
+                        val driftZ = sin(phase * 0.83f + i * 0.07f) * 0.38f
 
-                if (boltTimer[i] > 0f) {
-                    boltTimer[i] = (boltTimer[i] - dt).coerceAtLeast(0f)
-                    // Minimal drag while flying as a projectile bolt
-                    vx[i] *= 0.965f
-                    vy[i] *= 0.965f
-                    vz[i] *= 0.965f
-                } else {
-                    val dx = tx[i] - px[i]
-                    val dy = ty[i] - py[i]
-                    val dz = tz[i] - pz[i]
+                        val dx = (gunTargetX + driftX) - px[i]
+                        val dy = (gunTargetY + driftY) - py[i]
+                        val dz = driftZ - pz[i]
 
-                    // Subtle organic curl drift so blades shimmer like living energy
-                    val s = seed[i]
-                    val fx = sin(simTime * 1.9f + s + py[i] * 2.3f) * curlAmp
-                    val fy = cos(simTime * 1.7f + s * 1.3f + px[i] * 2.1f) * curlAmp
-                    val fz = sin(simTime * 1.4f + s * 0.7f) * (curlAmp * 0.6f)
+                        // Subtle swirling cross-current so blades curve gracefully toward pointer
+                        val curlX = -dy * 1.35f + sin(simTime * 2.2f + py[i] * 3f + s) * 0.75f
+                        val curlY = dx * 1.35f + cos(simTime * 2.0f + px[i] * 3f + s) * 0.75f
+                        val curlZ = sin(simTime * 1.8f + s) * 0.45f
 
-                    vx[i] = (vx[i] + (dx * stiffness + fx) * dt) * damping
-                    vy[i] = (vy[i] + (dy * stiffness + fy) * dt) * damping
-                    vz[i] = (vz[i] + (dz * stiffness + fz) * dt) * damping
+                        vx[i] = (vx[i] + (dx * swarmStiffness + curlX) * dt) * swarmDamping
+                        vy[i] = (vy[i] + (dy * swarmStiffness + curlY) * dt) * swarmDamping
+                        vz[i] = (vz[i] + (dz * swarmStiffness + curlZ) * dt) * swarmDamping
+                    }
+
+                    val speedSq = vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]
+                    if (speedSq > 100f) {
+                        val inv = 10f / sqrt(speedSq)
+                        vx[i] *= inv
+                        vy[i] *= inv
+                        vz[i] *= inv
+                    }
+
+                    px[i] += vx[i] * dt
+                    py[i] += vy[i] * dt
+                    pz[i] += vz[i] * dt
+
+                    tint[i] = (0.18f + 0.65f * kotlin.math.abs(sin(simTime * 0.8f + seed[i] * 0.3f))).coerceIn(0f, 1f)
+                    val heatBoost = if (speedSq > 4f) dt * 1.35f else 0f
+                    heat[i] = (heat[i] - dt * 1.55f + heatBoost).coerceIn(0f, 1f)
                 }
+            } else {
+                // Recompute 3D formation targets into pre-allocated arrays
+                FormationGenerator.computeTargets(
+                    formation = formation,
+                    count = count,
+                    time = simTime,
+                    centerX = currentCenterX,
+                    centerY = currentCenterY + (if (swordSlamTimer > 0f) 0.32f * (swordSlamTimer / 0.65f) else 0f),
+                    secondHandActive = secondHandActive,
+                    secondHandX = secondHandX,
+                    secondHandY = secondHandY,
+                    aimYaw = aimYaw,
+                    aimPitch = aimPitch,
+                    outTx = tx,
+                    outTy = ty,
+                    outTz = tz,
+                    outTint = tint,
+                )
 
-                // Clamp max velocity to prevent tunneling
-                val speedSq = vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]
-                if (speedSq > 100f) {
-                    val inv = 10f / sqrt(speedSq)
-                    vx[i] *= inv
-                    vy[i] *= inv
-                    vz[i] *= inv
+                // Spring-damper parameters tuned for silk-smooth kinetic blade assembly
+                val baseStiffness = if (formation == BladeFormation.COLOSSAL_SWORD) 32f else 21f
+                val stiffness = baseStiffness * (0.55f + responsiveness * 0.78f)
+                val damping = kotlin.math.exp((-dt * (4.4f + responsiveness * 2.8f)).toDouble()).toFloat()
+                val curlAmp = if (formation == BladeFormation.COLOSSAL_SWORD) 0.18f else 0.52f
+
+                for (i in 0 until count) {
+                    // Shift 2-stage trail history
+                    prev2X[i] = prevX[i]
+                    prev2Y[i] = prevY[i]
+                    prev2Z[i] = prevZ[i]
+                    prevX[i] = px[i]
+                    prevY[i] = py[i]
+                    prevZ[i] = pz[i]
+
+                    if (boltTimer[i] > 0f) {
+                        boltTimer[i] = (boltTimer[i] - dt).coerceAtLeast(0f)
+                        // Minimal drag while flying as a projectile bolt
+                        vx[i] *= 0.965f
+                        vy[i] *= 0.965f
+                        vz[i] *= 0.965f
+                    } else {
+                        val dx = tx[i] - px[i]
+                        val dy = ty[i] - py[i]
+                        val dz = tz[i] - pz[i]
+
+                        // Subtle organic curl drift so blades shimmer like living energy
+                        val s = seed[i]
+                        val fx = sin(simTime * 1.9f + s + py[i] * 2.3f) * curlAmp
+                        val fy = cos(simTime * 1.7f + s * 1.3f + px[i] * 2.1f) * curlAmp
+                        val fz = sin(simTime * 1.4f + s * 0.7f) * (curlAmp * 0.6f)
+
+                        vx[i] = (vx[i] + (dx * stiffness + fx) * dt) * damping
+                        vy[i] = (vy[i] + (dy * stiffness + fy) * dt) * damping
+                        vz[i] = (vz[i] + (dz * stiffness + fz) * dt) * damping
+                    }
+
+                    // Clamp max velocity to prevent tunneling
+                    val speedSq = vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]
+                    if (speedSq > 100f) {
+                        val inv = 10f / sqrt(speedSq)
+                        vx[i] *= inv
+                        vy[i] *= inv
+                        vz[i] *= inv
+                    }
+
+                    px[i] += vx[i] * dt
+                    py[i] += vy[i] * dt
+                    pz[i] += vz[i] * dt
+
+                    // Heat cools smoothly, boosted slightly when moving fast
+                    val heatBoost = if (speedSq > 6f) dt * 1.8f else 0f
+                    heat[i] = (heat[i] - dt * 1.45f + heatBoost).coerceIn(0f, 1f)
                 }
-
-                px[i] += vx[i] * dt
-                py[i] += vy[i] * dt
-                pz[i] += vz[i] * dt
-
-                // Heat cools smoothly, boosted slightly when moving fast
-                val heatBoost = if (speedSq > 6f) dt * 1.8f else 0f
-                heat[i] = (heat[i] - dt * 1.45f + heatBoost).coerceIn(0f, 1f)
             }
 
             // Update shockwave rings

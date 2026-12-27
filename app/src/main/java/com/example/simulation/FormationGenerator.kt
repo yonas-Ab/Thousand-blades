@@ -266,55 +266,36 @@ object FormationGenerator {
         val cosS = cos(spin)
         val sinS = sin(spin)
 
-        if (secondHandActive) {
-            val half = count / 2
-            val rOrb = 0.36f + 0.03f * sin(time * 4f)
-            for (i in 0 until count) {
-                val isFirst = i < half
-                val localIdx = if (isFirst) i else i - half
-                val total = if (isFirst) half else (count - half)
-                val ox = if (isFirst) cx else secondHandX
-                val oy = if (isFirst) cy else secondHandY
+        val half = count / 2
+        val rOrb = 0.34f + 0.025f * sin(time * 3.4f)
+        // Always form Double Sphere: snap to both hands when 2 hands are visible,
+        // or orbit twin spheres smoothly around the active center with 1 hand!
+        val orb1X = if (secondHandActive) cx else cx + cos(time * 0.85f) * 0.44f
+        val orb1Y = if (secondHandActive) cy else cy + sin(time * 0.85f) * 0.14f
+        val orb2X = if (secondHandActive) secondHandX else cx - cos(time * 0.85f) * 0.44f
+        val orb2Y = if (secondHandActive) secondHandY else cy - sin(time * 0.85f) * 0.14f
 
-                val yUnit = 1f - 2f * ((localIdx + 0.5f) / total.toFloat())
-                val rr = sqrt((1f - yUnit * yUnit).coerceAtLeast(0f))
-                val theta = GOLDEN_ANGLE * localIdx
-                val px = cos(theta) * rr * rOrb
-                val pz = sin(theta) * rr * rOrb
-                val py = yUnit * rOrb
+        for (i in 0 until count) {
+            val isFirst = i < half
+            val localIdx = if (isFirst) i else i - half
+            val total = if (isFirst) half else (count - half)
+            val ox = if (isFirst) orb1X else orb2X
+            val oy = if (isFirst) orb1Y else orb2Y
 
-                val dir = if (isFirst) 1f else -1f
-                val rx = px * cos(spin * dir) - pz * sin(spin * dir)
-                val rz = px * sin(spin * dir) + pz * cos(spin * dir)
-                outTx[i] = ox + rx
-                outTy[i] = oy + py
-                outTz[i] = rz
-                outTint[i] = if (isFirst) 0.14f else 0.85f
-            }
-        } else {
-            // Core dense sphere + outer orbiting meridian shell
-            val coreEnd = (count * 0.62f).toInt()
-            val outerR = 0.62f + 0.04f * sin(time * 3.1f)
-            val coreR = 0.30f + 0.03f * cos(time * 4.2f)
-            for (i in 0 until count) {
-                val isCore = i < coreEnd
-                val localIdx = if (isCore) i else i - coreEnd
-                val total = if (isCore) coreEnd else (count - coreEnd)
-                val r = if (isCore) coreR else outerR
-                val yUnit = 1f - 2f * ((localIdx + 0.5f) / total.toFloat())
-                val rr = sqrt((1f - yUnit * yUnit).coerceAtLeast(0f))
-                val theta = GOLDEN_ANGLE * localIdx
-                val px = cos(theta) * rr * r
-                val pz = sin(theta) * rr * r
-                val py = yUnit * r
-                val rx = if (isCore) px * cosS + pz * sinS else px * cosS - pz * sinS
-                val rz = if (isCore) -px * sinS + pz * cosS else px * sinS + pz * cosS
+            val yUnit = 1f - 2f * ((localIdx + 0.5f) / total.toFloat())
+            val rr = sqrt((1f - yUnit * yUnit).coerceAtLeast(0f))
+            val theta = GOLDEN_ANGLE * localIdx
+            val px = cos(theta) * rr * rOrb
+            val pz = sin(theta) * rr * rOrb
+            val py = yUnit * rOrb
 
-                outTx[i] = cx + rx
-                outTy[i] = cy + py
-                outTz[i] = rz
-                outTint[i] = if (isCore) 0.72f else 0.15f
-            }
+            val dir = if (isFirst) 1f else -1f
+            val rx = px * cos(spin * dir) - pz * sin(spin * dir)
+            val rz = px * sin(spin * dir) + pz * cos(spin * dir)
+            outTx[i] = ox + rx
+            outTy[i] = oy + py
+            outTz[i] = rz
+            outTint[i] = if (isFirst) 0.14f else 0.85f
         }
     }
 

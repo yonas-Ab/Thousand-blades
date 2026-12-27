@@ -236,6 +236,7 @@ fun CyberTopBar(
 fun FormationSelectorRow(
     activeFormation: BladeFormation,
     isGunLocked: Boolean,
+    attacksEnabled: Boolean,
     onSelectFormation: (BladeFormation) -> Unit,
     onToggleGunLock: () -> Unit,
     modifier: Modifier = Modifier,
@@ -246,7 +247,7 @@ fun FormationSelectorRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Finger-Gun Aim Lock quick toggle chip
+        // Finger-Gun Free Flow Swarm toggle chip
         item(key = "gun_lock") {
             val bg by animateColorAsState(
                 if (isGunLocked) CyberMagenta.copy(alpha = 0.28f) else GlassObsidian,
@@ -274,7 +275,12 @@ fun FormationSelectorRow(
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = if (isGunLocked) "AIM LOCK" else "GUN AIM",
+                        text = when {
+                            isGunLocked && attacksEnabled -> "AIM LOCK"
+                            isGunLocked -> "FLOW ON"
+                            attacksEnabled -> "GUN AIM"
+                            else -> "FREE FLOW"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isGunLocked) WhiteHot else TextSecondary,
                     )
@@ -498,7 +504,7 @@ fun GestureGuideSheet(
                                     color = WhiteHot,
                                 )
                                 Text(
-                                    text = if (isGun) "Point to steer active blades; flick thumb down to fire"
+                                    text = if (isGun) "Breaks out of shapes so all swords flow smoothly where you point"
                                     else gesture.actionSummary,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary,
@@ -684,6 +690,14 @@ fun SettingsSheet(
                     subtitle = "Display live blade count and FPS in top bar",
                     checked = settings.showFpsCounter,
                     onCheckedChange = { onUpdateSettings(settings.copy(showFpsCounter = it)) },
+                )
+            }
+            item {
+                SettingToggleRow(
+                    label = "Enable Attack Features",
+                    subtitle = "Optional bursts, attack button, double-tap strikes & gun thumb-flick fire",
+                    checked = settings.attacksEnabled,
+                    onCheckedChange = { onUpdateSettings(settings.copy(attacksEnabled = it)) },
                 )
             }
             item {

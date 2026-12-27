@@ -225,7 +225,7 @@ private fun SoloPhoneArenaLayout(
             },
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(state.isGunLocked) {
+                .pointerInput(state.isGunLocked, state.settings.attacksEnabled) {
                     detectTapGestures(
                         onTap = { offset ->
                             if (size.width > 0 && size.height > 0) {
@@ -236,7 +236,9 @@ private fun SoloPhoneArenaLayout(
                             if (size.width > 0 && size.height > 0) {
                                 onTouchAim(offset.x / size.width, offset.y / size.height)
                             }
-                            onUnleash()
+                            if (state.settings.attacksEnabled) {
+                                onUnleash()
+                            }
                         },
                     )
                 }
@@ -395,24 +397,27 @@ private fun SoloPhoneArenaLayout(
                 FormationSelectorRow(
                     activeFormation = state.activeFormation,
                     isGunLocked = state.isGunLocked,
+                    attacksEnabled = state.settings.attacksEnabled,
                     onSelectFormation = onSelectFormation,
                     onToggleGunLock = onToggleGunLock,
                 )
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AttackReactorButton(
-                        label = if (state.isGunLocked) stringResource(R.string.action_fire)
-                        else stringResource(R.string.action_unleash),
-                        isGunLocked = state.isGunLocked,
-                        onClick = onUnleash,
-                        modifier = Modifier.weight(1f),
-                    )
+                if (state.settings.attacksEnabled) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AttackReactorButton(
+                            label = if (state.isGunLocked) stringResource(R.string.action_fire)
+                            else stringResource(R.string.action_unleash),
+                            isGunLocked = state.isGunLocked,
+                            onClick = onUnleash,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -578,21 +583,26 @@ private fun TvControllerDeckLayout(
         FormationSelectorRow(
             activeFormation = state.activeFormation,
             isGunLocked = state.isGunLocked,
+            attacksEnabled = state.settings.attacksEnabled,
             onSelectFormation = onSelectFormation,
             onToggleGunLock = onToggleGunLock,
         )
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        AttackReactorButton(
-            label = if (state.isGunLocked) "FIRE BARRAGE ON TV" else "UNLEASH ${state.activeFormation.attackName}",
-            isGunLocked = state.isGunLocked,
-            onClick = onUnleash,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp)
-                .padding(bottom = 12.dp),
-        )
+        if (state.settings.attacksEnabled) {
+            AttackReactorButton(
+                label = if (state.isGunLocked) "FIRE BARRAGE ON TV" else "UNLEASH ${state.activeFormation.attackName}",
+                isGunLocked = state.isGunLocked,
+                onClick = onUnleash,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .padding(bottom = 12.dp),
+            )
+        } else {
+            Spacer(modifier = Modifier.height(12.dp))
+        }
     }
 }
 
@@ -613,7 +623,7 @@ private fun TouchAimPad(
             .clip(RoundedCornerShape(16.dp))
             .background(GlassSurface)
             .border(1.2.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-            .pointerInput(isGunLocked) {
+            .pointerInput(isGunLocked, onDoubleTapAttack) {
                 detectTapGestures(
                     onTap = { off ->
                         if (size.width > 0 && size.height > 0) {
@@ -692,7 +702,7 @@ private fun TouchAimPad(
                     modifier = Modifier.size(32.dp),
                 )
                 Text(
-                    text = "DRAG TO AIM ON TV  •  DOUBLE-TAP TO STRIKE",
+                    text = "DRAG TO GUIDE BLADES ON TV",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                 )
@@ -710,7 +720,7 @@ private fun TouchAimPad(
                 }
             } else {
                 Text(
-                    text = "TOUCH AIM PAD  •  DOUBLE-TAP TO FIRE",
+                    text = "TOUCH GUIDE PAD",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary.copy(alpha = 0.72f),
                     modifier = Modifier
