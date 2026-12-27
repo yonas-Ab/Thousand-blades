@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "KiloBlade",
+  "description": "Offline neon cyberpunk 1,000-blade physics arena controlled by real-time MediaPipe hand gestures and touch, with dual-screen TV casting.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
